@@ -3,3 +3,6 @@ prepared_inputs/
 results/
 logs/
 submitted_jobs.tsv
+submitted_high_precision.tsv
+high_precision_inputs/
+station1_remaining164_high_precision.tar.gz

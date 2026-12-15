@@ -59,3 +59,31 @@ squeue -u "$USER"
 Existing completed result files are resumed; an OS file lock blocks two jobs
 from writing the same queue simultaneously. The local completed outputs
 and old experiment scripts are not modified.
+
+## High-precision moment export (separate follow-up experiment)
+
+Summaries do not contain the matrices or moments needed for a high-precision
+reconstruction. To avoid downloading large PKLs, export compact inputs on
+the cluster. This reads existing PKLs; it does NOT rerun MAPMAP1.
+
+```bash
+export PYTHON_BIN=/scratch200/davidfine/phph1_hpc_env/bin/python
+"$PYTHON_BIN" -m pip install python-flint
+bash submit_high_precision.sh
+```
+
+After all 164 export jobs finish successfully:
+
+```bash
+"$PYTHON_BIN" export_high_precision.py --pack
+```
+
+Download station1_remaining164_high_precision.tar.gz. This contains
+21 freshly extracted normalized moments (at least 270 certified bits,
+conditional on the saved float64 matrices) and the original 200-point
+analytic reference LST per queue. It does not claim an exact or
+high-precision upstream queue solution. An appreciable difference between
+the old and recomputed mean aborts export rather than mixing time scales.
+
+The export job ledger is submitted_high_precision.tsv; do not resubmit the
+whole batch if that ledger already exists.
