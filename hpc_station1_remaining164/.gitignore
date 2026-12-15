@@ -1,0 +1,5 @@
+inputs/
+prepared_inputs/
+results/
+logs/
+submitted_jobs.tsv
