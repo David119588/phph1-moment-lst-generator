@@ -13,7 +13,11 @@ each limited to 25 concurrent tasks (50 total, subject to site limits).
 Every task processes one queue at all K=1,3,...,21, using only its first K
 moments in the Erlang extension. No old Appie fits, lower-K fallback or Pade
 are used. Queue solutions and moment extraction are NOT recomputed.
-Each task requests one node, one CPU and 2 GiB, not an exclusive whole node.
+Each queue task requests one exclusive whole node and all node memory
+(--nodes=1 --exclusive --mem=0), subject to partition policy. The numeric
+process remains single-threaded; this reservation does not itself speed up
+the algorithm and may increase queue wait time. Up to 50 such nodes can be
+requested concurrently. The lightweight merge job still uses shared resources.
 Source hashes and algorithm hashes prevent accidental reuse across versions.
 Repeat submission reads a receipt and does not duplicate recorded arrays.
 Failed numerical fits are retained, never replaced or silently omitted.

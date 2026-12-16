@@ -9,6 +9,12 @@ import submit_erlang_all2000 as submission
 
 
 class SubmissionTests(unittest.TestCase):
+    def test_whole_node_request_per_queue(self):
+        script = (submission.HERE/'erlang_all2000.sbatch').read_text()
+        for directive in ('#SBATCH --nodes=1', '#SBATCH --exclusive', '#SBATCH --mem=0'):
+            self.assertIn(directive, script.splitlines())
+        self.assertNotIn('#SBATCH --mem=2G', script.splitlines())
+
     def test_two_arrays_merge_dependency_and_no_duplicate_submit(self):
         fake_fcntl = types.SimpleNamespace(LOCK_EX=1, LOCK_NB=2, flock=lambda *args: None)
         with tempfile.TemporaryDirectory() as directory:

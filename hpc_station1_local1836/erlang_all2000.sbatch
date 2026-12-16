@@ -3,8 +3,9 @@
 #SBATCH --partition=power-general-shared-pool
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
+#SBATCH --exclusive
 #SBATCH --cpus-per-task=1
-#SBATCH --mem=2G
+#SBATCH --mem=0
 #SBATCH --time=04:00:00
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR}"

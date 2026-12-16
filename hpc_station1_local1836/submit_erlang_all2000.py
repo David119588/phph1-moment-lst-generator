@@ -20,6 +20,7 @@ def main(concurrency, dry_run):
         if receipt['algorithm_sha256'] != config['algorithm_sha256']:
             raise ValueError('Submission code version mismatch')
         print('2000 queues; 11 K values per queue; no Pade; no queue re-solves.', flush=True)
+        print('Each queue requests one exclusive whole node and all node memory; computation remains single-process.', flush=True)
         if dry_run:
             print('Dry run; no jobs submitted. Existing receipt:', json.dumps(receipt))
             return
@@ -53,7 +54,7 @@ def main(concurrency, dry_run):
                 'erlang_all2000_merge.sbatch'])
             atomic(receipt_path, receipt)
         print('Submission:', json.dumps(receipt, indent=2), flush=True)
-        print(f'At most {2*concurrency} array tasks concurrently; site policy may allow fewer.')
+        print(f'At most {2*concurrency} exclusive-node array tasks concurrently; site policy may allow fewer.')
         print('Final archive:', OUT.with_suffix('.tar.gz'))
 
 
