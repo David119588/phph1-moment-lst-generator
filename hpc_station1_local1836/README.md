@@ -1,5 +1,43 @@
 # Frozen local 1,836 queues on HPC
 
+## Full 2000-case Erlang extension through K=21 (separate experiment)
+
+```bash
+module load python/python-3.11_torch-2.2.2
+export PYTHON_BIN=/scratch200/davidfine/phph1_hpc_env/bin/python
+"$PYTHON_BIN" submit_erlang_all2000.py
+```
+
+Validates all original 1836+164 inputs and submits TWO arrays of 1000 tasks,
+each limited to 25 concurrent tasks (50 total, subject to site limits).
+Every task processes one queue at all K=1,3,...,21, using only its first K
+moments in the Erlang extension. No old Appie fits, lower-K fallback or Pade
+are used. Queue solutions and moment extraction are NOT recomputed.
+Each task requests one node, one CPU and 2 GiB, not an exclusive whole node.
+Source hashes and algorithm hashes prevent accidental reuse across versions.
+Repeat submission reads a receipt and does not duplicate recorded arrays.
+Failed numerical fits are retained, never replaced or silently omitted.
+
+A dependent merge job runs after both arrays terminate (including failures).
+It requires all 2000 outputs, then generates mean/max L2 in linear/log scales,
+PNG/PDF, without titles. Every K uses the same all-K-successful cohort; if all
+2000 succeed, all are plotted. Otherwise report.json explicitly lists the
+successful cohort and failure counts remain in fits_all_2000.csv.
+Missing task outputs cause visible failure, not a partial-data graph.
+The old graphs/results are untouched; paired existing-error CSV uses matched
+queue IDs and K values. New method curves must be labeled separately.
+
+Download erlang_all2000_k21.tar.gz after the dependent merge COMPLETES.
+It includes all fitted mixture models and provenance, four figures, tables,
+and report. Logs: erlang_all2000_k21/logs. Submission IDs are in
+erlang_all2000_k21/submission.json. Preview validation without submission:
+`"$PYTHON_BIN" submit_erlang_all2000.py --dry-run`.
+
+If task jobs fail operationally, diagnose logs and rerun only the affected
+queue IDs using erlang_all2000.py --queue ID inside an appropriate batch job.
+Do not erase the receipt or submit duplicate arrays. Retry only the merge
+with `sbatch --export=ALL erlang_all2000_merge.sbatch` after repairs.
+
 ## Separate K=5,7,9 common-order Erlang mixture experiment
 
 erlang_moment_extension.py accepts an odd list of K moments (up to 21).
