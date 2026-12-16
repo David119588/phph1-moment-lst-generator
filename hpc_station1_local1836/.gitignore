@@ -1,0 +1,9 @@
+inputs/
+results/
+high_precision_inputs/
+adaptive_results/
+pipeline_locks/
+logs/
+submitted_jobs.tsv
+.submission.lock
+station1_local1836_precision_results.tar.gz
