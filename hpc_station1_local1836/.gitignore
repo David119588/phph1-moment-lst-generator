@@ -8,3 +8,7 @@ submitted_jobs.tsv
 .submission.lock
 array_submissions/
 station1_local1836_precision_results.tar.gz
+merged_2000_l2/
+merged_2000_l2.tar.gz
+merge2000_*.out
+merge2000_*.err

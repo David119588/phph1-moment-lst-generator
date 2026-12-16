@@ -21,10 +21,10 @@ def configure():
     hp.OUT=HERE/'high_precision_inputs'
 
 
-def reconstruct(index):
-    data=original.manifest()
+def reconstruct(index, data=None, input_dir=None, output_dir=None):
+    data=original.manifest() if data is None else data
     job=data['jobs'][index]
-    source=hp.OUT/f'queue_{job["queue_index"]:04d}.json'
+    source=(hp.OUT if input_dir is None else Path(input_dir))/f'queue_{job["queue_index"]:04d}.json'
     saved=json.loads(source.read_text())
     assert saved['queue_index']==job['queue_index']
     assert saved['certified_moment_accuracy_bits']>=270 and np.array_equal(saved['grid'],GRID)
@@ -78,7 +78,8 @@ def reconstruct(index):
                 complete_all_K=all(f['valid'] for f in fits),
                 method='80/120-digit MEFromMoments/Appie with all-K-verified adaptive order; no Pade',
                 limitation='Original float64 queue solver and analytic reference')
-    dest=HERE/'adaptive_results';dest.mkdir(exist_ok=True)
+    dest=HERE/'adaptive_results' if output_dir is None else Path(output_dir)
+    dest.mkdir(parents=True,exist_ok=True)
     np.savez_compressed(dest/f'queue_{job["queue_index"]:04d}.npz',grid=GRID,reference_lst=reference,fitted_lst=np.array(curves))
     target=dest/f'queue_{job["queue_index"]:04d}.json'
     temporary=target.with_suffix(f'.{os.getpid()}.tmp')

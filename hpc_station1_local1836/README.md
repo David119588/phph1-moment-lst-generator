@@ -1,5 +1,30 @@
 # Frozen local 1,836 queues on HPC
 
+## Final merge and figures on SLURM
+
+After both cohorts have finished, from this directory:
+
+```bash
+module load python/python-3.11_torch-2.2.2
+export PYTHON_BIN=/scratch200/davidfine/phph1_hpc_env/bin/python
+sbatch --export=ALL merge_plot.sbatch
+```
+
+This reuses all saved local1836 fits and high-precision inputs. The 164-case
+bundle has exported moments but no matching adaptive fits, so the job computes
+only those missing small reconstructions, using the identical run_pipeline
+function. It does not solve any queue again or change the numerical method.
+Completed 164 fits are cached for restart. Run only one merge job at a time.
+The job checks 1836+164 unique identities, all 11 K rows, grids, moment precision
+and residuals. Missing local1836 outputs cause a visible failure, not omission.
+
+Output: merged_2000_l2.tar.gz (CSV tables, provenance report and four PNG/PDF
+figures). No titles are placed on the figures. All plotted K points use the
+same complete cohort; the report lists its IDs. Counts at each K and all failed
+fits are retained separately. If no case passes all K, no figure is produced.
+Zero errors are omitted only from logarithmic rendering, never from tables.
+The normalized variable is T1/E[T1]; the reference remains float64 analytic.
+
 The frozen PH pools and original plan rows define exactly the 1,836 queues
 completed locally. They exclude all 164 original HPC queues. No new queues
 are sampled. Outputs are separate from every previous experiment.
