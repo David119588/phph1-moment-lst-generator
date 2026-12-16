@@ -1,5 +1,30 @@
 # Frozen local 1,836 queues on HPC
 
+## Separate three-moment extension experiment
+
+three_moment_extension.py implements high-precision APH construction following
+the two Bobbio/Horvath/Telek structures used by BuTools APHFrom3Moments. This is
+NOT the original MEFromMoments/Appie algorithm. Only three moments are accepted
+by the fitting API. Phase count can grow to 100; input moments are never clamped
+to feasibility bounds. Polynomial seeds use float64, then roots/parameters are
+refined at 80 and 120 digits and certified against original moments with Arb.
+The first feasible representation is selected without a reference curve.
+It never changes the existing fits or figures.
+
+After merged_2000_l2 exists, run the separate failed-K3 audit on all HPC inputs:
+
+```bash
+sbatch --export=ALL k3_extension.sbatch
+```
+
+Uses existing PYTHON_BIN/module as above. Output k3_extension_audit.tar.gz
+contains every model, status, precision check, L2 and paired comparison table.
+Only original K3 failures are selected. The saved analytic LST is used AFTER
+model selection for error measurement. No higher moments or Pade are used.
+Missing inputs fail the full-cohort job explicitly; all cases remain logged.
+Successful matching does not guarantee a small LST error. Do not combine the
+new method with old fixed-cohort plots without disclosing the method change.
+
 ## Final merge and figures on SLURM
 
 After both cohorts have finished, from this directory:

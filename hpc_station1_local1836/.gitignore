@@ -12,3 +12,7 @@ merged_2000_l2/
 merged_2000_l2.tar.gz
 merge2000_*.out
 merge2000_*.err
+k3_extension_audit/
+k3_extension_audit.tar.gz
+k3extension_*.out
+k3extension_*.err
