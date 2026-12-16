@@ -58,3 +58,20 @@ Download station1_local1836_precision_results.tar.gz and combine it with the
 separate 164-case high-precision archive locally, verifying the disjoint cohort.
 Packing checks all indices and K rows; it does NOT require every reconstruction
 to pass. Final plots must use a fixed successful cohort and disclose failures.
+
+## Standalone job limit reached
+
+If TAU rejects further standalone jobs at its 1,000-job limit, do not cancel
+existing jobs or erase the ledger. Submit only unrecorded cases as an array:
+
+```bash
+"$PYTHON_BIN" submit_remaining_array.py --dry-run
+"$PYTHON_BIN" submit_remaining_array.py --concurrency 25
+```
+
+The same per-task one-node/exclusive/CPU/memory/walltime requests apply.
+An immutable index map starts the array at task zero, independent of original
+queue indices. Array IDs are appended to the same submitted_jobs.tsv ledger,
+so the previous status commands still address the recorded tasks. Submission
+receipts repair an interrupted ledger update without resubmitting the array.
+Site limits still apply to arrays; the script does not bypass scheduler policy.

@@ -6,4 +6,5 @@ pipeline_locks/
 logs/
 submitted_jobs.tsv
 .submission.lock
+array_submissions/
 station1_local1836_precision_results.tar.gz
