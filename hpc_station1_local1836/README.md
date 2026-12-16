@@ -1,5 +1,38 @@
 # Frozen local 1,836 queues on HPC
 
+## Separate K=5,7,9 common-order Erlang mixture experiment
+
+erlang_moment_extension.py accepts an odd list of K moments (up to 21).
+It implements a positive common-order Erlang mixture construction related to
+Johnson and Taaffe (1989), DOI 10.1080/15326348908807131, with Gaussian quadrature
+on the latent moment sequence. For shape n, the latent j-th moment is the
+normalized input moment divided by (n)_j/n^j. Cholesky/eigsy produce positive
+nodes and weights. The first feasible n in 1,2,4,...,65536 is selected solely
+from the K moments. All input moments are checked, never moved to bounds.
+This is a DIFFERENT reconstruction method from Appie and from the special
+three-moment APH extension. It uses neither Pade nor reference-LST selection.
+
+Construction at 80/120 decimal digits must agree on the 200-point LST grid
+within 1e-12. Independent Arb verification requires every moment residual
+<=1e-8, and weights/rates are positive. The PH density is globally nonnegative
+by its positive Erlang mixture construction, not merely a density grid check.
+Shape*branches is the formal PH state count. These counts can be large;
+no dense PH matrices are allocated. The finite shape limit is NOT a guarantee
+of success for arbitrary moment sequences.
+
+After the original merged_2000_l2 exists, run a separate full failure audit:
+
+```bash
+sbatch --export=ALL k579_extension.sbatch
+```
+
+Output k579_extension_audit.tar.gz contains fitted models, all failure statuses,
+per-K counts/L2 and paired comparisons on identical queue IDs. Only the saved
+K=5,7,9 failures are selected; no existing fits or figures are overwritten.
+Missing input cases fail the full-cohort audit visibly. No queue is solved again.
+The original LST is used only AFTER model selection. Different recovered
+cohorts at each K must not be presented as a fixed-cohort convergence curve.
+
 ## Separate three-moment extension experiment
 
 three_moment_extension.py implements high-precision APH construction following
