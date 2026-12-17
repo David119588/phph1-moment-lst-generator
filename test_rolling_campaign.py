@@ -3,13 +3,52 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from generate_unique_campaign import algorithm_hash, campaign
-from rolling_campaign import budgets, handoff, stop_controller, tick
+from rolling_campaign import budgets, handoff, stop_controller, tick, throttle, check_job_error
 
 
 class RollingTests(unittest.TestCase):
+    def test_finished_array_elements_during_throttle_are_benign(self):
+        result = SimpleNamespace(returncode=1, stdout='', stderr=
+            '24179215_[0-75,77-80,82-86,88,90,95,97-98,100,104,110]: Job has already finished\n')
+        with patch('rolling_campaign.subprocess.run', return_value=result):
+            throttle('24179215', 1)
+
+    def test_missing_job_race_allowed_but_mixed_errors_not_hidden(self):
+        check_job_error(SimpleNamespace(returncode=1, stdout='',
+                                       stderr='slurm_load_jobs error: Invalid job id specified'))
+        for message in ('Access/permission denied',
+                        '123: Job has already finished\n124: Access/permission denied',
+                        'Invalid job id specified\nUnable to contact slurm controller'):
+            with self.subTest(message=message):
+                with self.assertRaises(RuntimeError):
+                    check_job_error(SimpleNamespace(returncode=1, stdout='', stderr=message),
+                                    allow_finished=True)
+
+    def test_tick_continues_after_partial_array_throttle_finishes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = dict(next_offset=1000, finished_slots=0,
+                batches=[dict(offset=0, count=1000, round=1, job='24179215')])
+
+            def scheduler(command, **unused):
+                if command[0] == 'scontrol':
+                    return SimpleNamespace(returncode=1, stdout='',
+                        stderr='24179215_[0-75]: Job has already finished')
+                return SimpleNamespace(returncode=0, stdout='RUNNING\nPENDING\n', stderr='')
+
+            def submit(root, batch, cap):
+                batch.update(job='999', round=1)
+
+            with patch('rolling_campaign.subprocess.run', side_effect=scheduler), \
+                 patch('rolling_campaign.missing_indices', side_effect=lambda r, o, c: list(range(c))), \
+                 patch('rolling_campaign.submit_batch', side_effect=submit) as submitted:
+                tick(Path(folder), {'target': 200000}, state, 2, 100)
+                submitted.assert_called_once()
+            self.assertEqual(state['batches'][0]['job'], '24179215')
+
     def test_budget_transfers_unused_tail_capacity(self):
         self.assertEqual(budgets([39, 1000], 100), [39, 61])
         self.assertEqual(budgets([1000, 1000], 100), [50, 50])

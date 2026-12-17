@@ -24,9 +24,16 @@ def process_alive(pid):
         return False
 
 
-def check_job_error(result):
-    if result.returncode and 'Invalid job id' not in result.stderr:
-        raise RuntimeError(result.stderr)
+def check_job_error(result, allow_finished=False):
+    if not result.returncode:
+        return
+    messages = [line.strip().lower() for line in result.stderr.splitlines() if line.strip()]
+    terminal = ('invalid job id', 'job has already finished') if allow_finished else ('invalid job id',)
+    # Array updates can partially succeed while already-finished elements report errors.
+    # Ignore only terminal-job races, never permission/resource or mixed failures.
+    if messages and all(any(reason in line for reason in terminal) for line in messages):
+        return
+    raise RuntimeError(result.stderr or result.stdout or f'Scheduler command failed: {result.returncode}')
 
 
 def job_states(job):
@@ -138,7 +145,7 @@ def budgets(needs, total):
 def throttle(job, value):
     result = subprocess.run(['scontrol', 'update', f'JobId={job}', f'ArrayTaskThrottle={value}'],
                             capture_output=True, text=True)
-    check_job_error(result)
+    check_job_error(result, allow_finished=True)
 
 
 def submit_batch(root, batch, cap):

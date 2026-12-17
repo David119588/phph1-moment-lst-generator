@@ -56,6 +56,9 @@ controller first lowers existing throttles, refreshes task states, and raises
 caps/submits only when existing occupancy permits the combined budget. It can
 wait briefly for existing running tasks to drain; it never kills them to fit.
 SLURM policy can provide fewer nodes and the controller cannot bypass priority.
+An scontrol array update may partly succeed and report "Job has already finished"
+for completed elements. These terminal-job races are ignored and states are
+refreshed; permission/resource/mixed errors still stop the controller explicitly.
 
 Failures remain missing slots and are retried up to the original three array
 rounds per batch. Successful files are preserved. There is no silent success
