@@ -27,6 +27,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+from phph1_content_store import ContentStore
 
 try:
     sys.stdout.reconfigure(line_buffering=True)
@@ -219,6 +220,10 @@ def parse_args():
         default=None,
         help="Explicit reproducible seed; omitted means fresh OS entropy per invocation.",
     )
+    parser.add_argument('--dedup-index-dir', default=None,
+                        help='Shared index; default OUTPUT_DIR/.content_index.')
+    parser.add_argument('--dedup-existing-root', action='append', default=[],
+                        help='Additional trusted PKL tree to index recursively; repeatable.')
     parser.add_argument(
         "--families",
         type=str,
@@ -802,10 +807,13 @@ def generate_example(args, output_dir, rng, families, example_id=None):
             "log_input_moments": log_input_moments.astype(float),
             "log_sojourn_moments": log_sojourn_moments.astype(float),
         }
-    with open(output_path, "wb") as f:
-        pickle.dump(payload, f)
+    store = getattr(args, '_content_store', None)
+    if store is None:
+        store = ContentStore(output_dir, getattr(args, 'dedup_index_dir', None),
+                             getattr(args, 'dedup_existing_root', ()))
+    saved, retained_path, digest = store.save(output_path, payload)
 
-    print("Saved:", output_path)
+    print("Saved:" if saved else "Duplicate skipped; retained:", retained_path)
     print("Arrival family:", arrival_family)
     print("Service family:", service_family)
     print("Arrival PH size:", arrival_size)
@@ -817,12 +825,15 @@ def generate_example(args, output_dir, rng, families, example_id=None):
     print("Service mean:", service_mean)
     print("Service SCV:", service_scv)
     print("Sojourn ME order:", sojourn_t.shape[0])
-    if args.display_pkl:
+    if args.display_pkl and saved:
         display_pickle_payload(output_path)
     return {
         "seed": args.seed,
         "example_id": example_id,
         "path": str(output_path),
+        "saved": saved,
+        "retained_path": retained_path,
+        "content_sha256": digest,
         "arrival_family": arrival_family,
         "service_family": service_family,
         "arrival_size": arrival_size,
@@ -945,13 +956,15 @@ def main():
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     if args.clean_output:
-        clean_output_dir(output_dir)
+        raise ValueError('--clean-output is incompatible with the persistent dedup index; use a new output directory')
 
     run_record = output_dir / f"generation_run_{uuid.uuid4().hex}.json"
     with run_record.open("x") as handle:
         json.dump(vars(args), handle, indent=2)
     print("Generation seed:", args.seed)
     print("Run record:", run_record)
+    args._content_store = ContentStore(output_dir, args.dedup_index_dir,
+                                       args.dedup_existing_root)
     existing_ids = existing_example_ids(output_dir, args.filename_prefix) if args.resume else set()
     if existing_ids:
         print(
@@ -993,7 +1006,7 @@ def main():
             elapsed = time.perf_counter() - start
             print(f"Time for {example_label}: {elapsed:.3f} seconds")
 
-    manifest_suffix = f"_job_{job_index:04d}_ex_{first_example_id:06d}_{first_example_id + args.num_examples - 1:06d}"
+    manifest_suffix = f"_job_{job_index:04d}_ex_{first_example_id:06d}_{first_example_id + args.num_examples - 1:06d}_{run_record.stem}"
     manifest_path = write_manifest(output_dir, manifest_rows, suffix=manifest_suffix)
     if manifest_path is not None:
         print("Saved manifest:", manifest_path)
