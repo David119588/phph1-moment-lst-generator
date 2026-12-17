@@ -18,6 +18,9 @@ import csv
 import math
 import os
 import pickle
+import secrets
+import json
+import uuid
 import re
 import sys
 import time
@@ -213,8 +216,8 @@ def parse_args():
     parser.add_argument(
         "--seed",
         type=int,
-        default=12345,
-        help="Random seed for sampling PH families.",
+        default=None,
+        help="Explicit reproducible seed; omitted means fresh OS entropy per invocation.",
     )
     parser.add_argument(
         "--families",
@@ -771,6 +774,7 @@ def generate_example(args, output_dir, rng, families, example_id=None):
         )
     else:
         payload = {
+            "seed": args.seed,
             "example_id": example_id,
             "arrival_family": arrival_family,
             "service_family": service_family,
@@ -816,6 +820,7 @@ def generate_example(args, output_dir, rng, families, example_id=None):
     if args.display_pkl:
         display_pickle_payload(output_path)
     return {
+        "seed": args.seed,
         "example_id": example_id,
         "path": str(output_path),
         "arrival_family": arrival_family,
@@ -863,10 +868,12 @@ def clean_output_dir(output_dir):
             path.unlink()
 
 
-def existing_example_ids(output_dir):
+def existing_example_ids(output_dir, filename_prefix=None):
     existing = set()
     pattern = re.compile(r"_ex_(\d+)\.pkl$")
     for path in Path(output_dir).glob("*.pkl"):
+        if filename_prefix is not None and not path.name.startswith(filename_prefix + "_arr_n_"):
+            continue
         match = pattern.search(path.name)
         if match is not None:
             existing.add(int(match.group(1)))
@@ -893,8 +900,22 @@ def example_rng(seed, example_id):
     return np.random.default_rng(np.random.SeedSequence([seed, example_id]))
 
 
+def resolve_generation_seed(seed):
+    if seed is None:
+        return secrets.randbits(128)
+    if seed < 0:
+        raise ValueError("Seed must be nonnegative")
+    return seed
+
+
+def seeded_prefix(prefix, seed):
+    return f"{prefix}_seed_{seed}"
+
+
 def main():
     args = parse_args()
+    args.seed = resolve_generation_seed(args.seed)
+    args.filename_prefix = seeded_prefix(args.filename_prefix, args.seed)
     families = parse_families(args.families)
 
     if args.num_examples < 1:
@@ -926,7 +947,12 @@ def main():
     if args.clean_output:
         clean_output_dir(output_dir)
 
-    existing_ids = existing_example_ids(output_dir) if args.resume else set()
+    run_record = output_dir / f"generation_run_{uuid.uuid4().hex}.json"
+    with run_record.open("x") as handle:
+        json.dump(vars(args), handle, indent=2)
+    print("Generation seed:", args.seed)
+    print("Run record:", run_record)
+    existing_ids = existing_example_ids(output_dir, args.filename_prefix) if args.resume else set()
     if existing_ids:
         print(
             f"Resume enabled: found {len(existing_ids)} existing PKLs. "
