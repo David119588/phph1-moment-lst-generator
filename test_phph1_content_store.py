@@ -7,6 +7,7 @@ import unittest
 import numpy as np
 
 from phph1_content_store import ContentStore, content_digest
+from export_local_phph1_reference import FOLDERS, export_reference
 
 
 def worker(root, number, result):
@@ -16,6 +17,27 @@ def worker(root, number, result):
 
 
 class ContentStoreTests(unittest.TestCase):
+    def test_portable_six_folder_reference(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            payload = (np.arange(20.), np.arange(20.) + 3)
+            for name in FOLDERS:
+                folder = root / name
+                folder.mkdir()
+                (folder / 'old.pkl').write_bytes(pickle.dumps(payload))
+            reference = root / 'reference.json.gz'
+            export_reference(root, reference)
+            output = root / 'new'
+            output.mkdir()
+            store = ContentStore(output, reference=reference)
+            self.assertFalse(store.save(output / 'duplicate.pkl', payload)[0])
+            self.assertTrue(store.save(output / 'unique.pkl',
+                (np.arange(20.), np.arange(20.) + 4))[0])
+            self.assertFalse(ContentStore(output, reference=reference).save(
+                output / 'repeat.pkl', (np.arange(20.), np.arange(20.) + 4))[0])
+            with self.assertRaises(ValueError):
+                ContentStore(output)
+
     def test_numeric_content_not_names_or_metadata(self):
         x, y = np.arange(20.), np.arange(20.) + 3
         self.assertEqual(content_digest((x, y)), content_digest({

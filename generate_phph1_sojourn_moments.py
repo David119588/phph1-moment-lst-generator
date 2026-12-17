@@ -222,6 +222,8 @@ def parse_args():
     )
     parser.add_argument('--dedup-index-dir', default=None,
                         help='Shared index; default OUTPUT_DIR/.content_index.')
+    parser.add_argument('--dedup-reference', default=None,
+                        help='Portable content fingerprints exported from historical local PKLs.')
     parser.add_argument('--dedup-existing-root', action='append', default=[],
                         help='Additional trusted PKL tree to index recursively; repeatable.')
     parser.add_argument(
@@ -810,7 +812,8 @@ def generate_example(args, output_dir, rng, families, example_id=None):
     store = getattr(args, '_content_store', None)
     if store is None:
         store = ContentStore(output_dir, getattr(args, 'dedup_index_dir', None),
-                             getattr(args, 'dedup_existing_root', ()))
+                             getattr(args, 'dedup_existing_root', ()),
+                             reference=getattr(args, 'dedup_reference', None))
     saved, retained_path, digest = store.save(output_path, payload)
 
     print("Saved:" if saved else "Duplicate skipped; retained:", retained_path)
@@ -964,7 +967,7 @@ def main():
     print("Generation seed:", args.seed)
     print("Run record:", run_record)
     args._content_store = ContentStore(output_dir, args.dedup_index_dir,
-                                       args.dedup_existing_root)
+                                       args.dedup_existing_root, reference=args.dedup_reference)
     existing_ids = existing_example_ids(output_dir, args.filename_prefix) if args.resume else set()
     if existing_ids:
         print(

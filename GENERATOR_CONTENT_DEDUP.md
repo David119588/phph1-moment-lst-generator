@@ -1,5 +1,37 @@
 # Shared content deduplication
 
+## New SLURM samples excluding the six local historical folders
+
+No historical PKLs need uploading. On the local machine run:
+
+```powershell
+& 'C:\Users\osamb\AppData\Local\Programs\Python\Python310\python.exe' export_local_phph1_reference.py
+```
+
+This scans ALL PKLs in the six folders, without old training filters or applying
+log a second time. It writes local_six_content_reference.json.gz containing only
+unique SHA-256 signatures plus inventory counts. It does not change source PKLs.
+Missing folders, unreadable PKLs or invalid moment arrays stop export explicitly;
+no incomplete reference is published. Use only trusted pickle files.
+
+Upload that file to /scratch200/davidfine/local_six_content_reference.json.gz.
+On SLURM, after git pull, submit from /scratch200/davidfine/phph1:
+
+```bash
+sbatch --array=0-9%10 run_phph1_new_unique.sbatch
+```
+
+This makes 10,000 attempts, not a guarantee of 10,000 saved examples. All tasks
+write into /scratch200/davidfine/phph1_new_unique_v1, excluding reference hashes
+and any previously saved content there. Download that output directory later;
+keep the original six folders unchanged. Reference identity is pinned in the
+shared index: omitting/changing it fails closed. Use a new output/index version
+if the historical corpus changes. Float64-near-equality is not exact equality;
+split future train/validation/test groups to prevent feature-level leakage too.
+
+The reference is not committed to Git: it must be built from the actual six
+folders. Git contains exporter, shared store, tests and batch launcher only.
+
 The generator now checks numeric content before saving each PKL. Sampling,
 PH fallback construction, queue solution and moment calculations are unchanged.
 Duplicates are skipped, not redrawn. A batch of N attempts can save fewer than N

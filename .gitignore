@@ -13,6 +13,7 @@ env/
 .idea/
 
 # Data outputs
+local_six_content_reference.json.gz
 *.pkl
 *.csv
 examples_pkl/

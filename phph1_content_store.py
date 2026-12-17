@@ -1,6 +1,7 @@
 """Exact numeric deduplication for cooperating writers on shared filesystems."""
 from contextlib import contextmanager
 import hashlib
+import gzip
 import json
 import os
 from pathlib import Path
@@ -29,17 +30,33 @@ def content_digest(payload):
 
 
 class ContentStore:
-    def __init__(self, output_dir, index_dir=None, existing_roots=(), timeout=86400):
+    def __init__(self, output_dir, index_dir=None, existing_roots=(), timeout=86400,
+                 reference=None):
         self.output = Path(output_dir).resolve()
         self.index = Path(index_dir or self.output / '.content_index').resolve()
         self.roots = sorted({str(self.output), *(str(Path(p).resolve()) for p in existing_roots)})
         self.timeout = timeout
+        self.reference_hashes = set()
+        reference_sha = None
+        if reference is not None:
+            with open(reference, 'rb') as handle:
+                reference_sha = hashlib.file_digest(handle, 'sha256').hexdigest() if hasattr(hashlib, 'file_digest') else hashlib.sha256(handle.read()).hexdigest()
+            with gzip.open(reference, 'rt', encoding='utf-8') as handle:
+                data = json.load(handle)
+            if data.get('format') != 'phph1-log-moments-float64-v1':
+                raise ValueError('Unsupported reference format')
+            self.reference_hashes = set(data['hashes'])
+            if any(len(key) != 64 or any(c not in '0123456789abcdef' for c in key)
+                   for key in self.reference_hashes):
+                raise ValueError('Invalid reference hashes')
         self.index.mkdir(parents=True, exist_ok=True)
         with self.lock():
             ready = self.index / 'ready.json'
             if ready.exists():
                 if json.loads(ready.read_text())['roots'] != self.roots:
                     raise ValueError('Dedup roots differ from initialized index; use a new shared index')
+                if json.loads(ready.read_text()).get('reference_sha256') != reference_sha:
+                    raise ValueError('Dedup reference changed; use a new shared index')
             else:
                 for root in self.roots:
                     if not Path(root).is_dir():
@@ -50,7 +67,8 @@ class ContentStore:
                         record = self.record(key)
                         if not record.exists():
                             self.atomic_bytes(record, str(path.resolve()).encode('utf-8'))
-                self.atomic_bytes(ready, json.dumps({'roots': self.roots, 'version': 1}).encode())
+                self.atomic_bytes(ready, json.dumps({'roots': self.roots, 'version': 1,
+                    'reference_sha256': reference_sha}).encode())
 
     @contextmanager
     def lock(self):
@@ -80,7 +98,7 @@ class ContentStore:
 
     @staticmethod
     def atomic_bytes(path, data):
-        temp = path.with_name(path.name + '.' + uuid.uuid4().hex + '.tmp')
+        temp = path.with_name('.' + uuid.uuid4().hex + '.tmp')
         try:
             with temp.open('xb') as handle:
                 handle.write(data)
@@ -93,6 +111,8 @@ class ContentStore:
     def save(self, path, payload):
         path = Path(path).resolve()
         key = content_digest(payload)
+        if key in self.reference_hashes:
+            return False, 'historical-reference:' + key, key
         with self.lock():
             record = self.record(key)
             if record.exists():
